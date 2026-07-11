@@ -1,0 +1,8 @@
+flask
+requests
+openai
+python-dotenv
+apscheduler
+GitPython
+PyGithub
+gunicorn

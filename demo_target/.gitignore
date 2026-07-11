@@ -1,0 +1,4 @@
+# The AI generated a .gitignore but forgot the one file that matters most.
+__pycache__/
+*.pyc
+node_modules/

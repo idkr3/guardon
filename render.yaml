@@ -1,0 +1,24 @@
+# Render deployment blueprint for Cordon.
+# Deploy: push to GitHub, then "New > Blueprint" in Render and point it here.
+# Set the secret env vars (FEATHERLESS_API_KEY, etc.) in the Render dashboard —
+# NEVER commit them. Then add your .xyz domain under Settings > Custom Domains.
+services:
+  - type: web
+    name: cordon
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: FEATHERLESS_API_KEY
+        sync: false
+      - key: FEATHERLESS_MODEL
+        value: meta-llama/Meta-Llama-3.1-8B-Instruct
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: DISCORD_WEBHOOK_URL
+        sync: false
+      - key: RESCAN_INTERVAL_MINUTES
+        value: "30"

@@ -1,0 +1,143 @@
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">C</div>
+    <h1>Cordon</h1>
+    <span class="tag"><a href="/" style="color:var(--muted)">← New scan</a></span>
+  </div>
+
+  <!-- TOP: the score hero -->
+  <div class="score-hero">
+    <div class="grade grade-{{ r.grade }}">
+      {{ r.grade }}
+      <small>{{ r.score }}/100</small>
+    </div>
+    <div class="score-meta">
+      <h2>Security scan complete</h2>
+      <div class="target">{{ r.target }}</div>
+      <div class="counts">
+        {% for sev in ['critical','high','medium','low','info'] %}
+          {% if r.counts[sev] %}<span class="pill {{ sev }}">{{ r.counts[sev] }} {{ sev }}</span>{% endif %}
+        {% endfor %}
+        {% if not r.findings %}<span class="pill info">clean</span>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary bar -->
+  <div class="summary-bar">
+    <span><b>{{ r.source|upper }}</b> scan</span>
+    {% if r.source == 'repo' %}<span><b>{{ r.files_scanned }}</b> files read</span>
+    {% else %}<span><b>{{ r.files_scanned }}</b> resources fetched</span>{% endif %}
+    <span><b>{{ r.findings|length }}</b> findings</span>
+    <span>{{ r.severity_label }}</span>
+    {% if not r.ai_on %}<span style="color:var(--amber)">AI explanations unavailable — deterministic report shown</span>{% endif %}
+  </div>
+
+  {% if r.ai_summary %}
+  <div class="ai-summary">
+    <div class="k">Fix these first</div>
+    {{ r.ai_summary }}
+  </div>
+  {% endif %}
+
+  {% if r.errors %}
+  <div class="summary-bar" style="color:var(--muted)">
+    {% for e in r.errors %}<span>⚠ {{ e }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- BELOW: every finding -->
+  <div class="section-title">Findings ({{ r.findings|length }})</div>
+
+  {% if not r.findings %}
+    <div class="panel">No issues found. Either this is a genuinely clean repo, or there
+      was nothing scannable. Nice work.</div>
+  {% endif %}
+
+  {% for f in r.findings %}
+  <div class="finding {{ f.severity }}" id="finding-{{ loop.index0 }}">
+    <div class="head">
+      <span class="chip {{ f.severity }}">{{ f.severity }}</span>
+      <span class="label">{{ f.label }}</span>
+      {% if f.file %}<span class="loc">{{ f.file }}{% if f.line %}:{{ f.line }}{% endif %}</span>{% endif %}
+    </div>
+    {% if f.detail %}<div class="detail">{{ f.detail }}</div>{% endif %}
+    <div class="explain">{{ f.explanation }}</div>
+    <div class="why"><b>Why it matters:</b> {{ f.why }}</div>
+    {% if f.fixable %}
+    <div class="actions">
+      <button class="btn ghost" onclick="fixOne('{{ scan_id }}', {{ loop.index0 }}, this)">Fix ↦</button>
+    </div>
+    <div class="fix-out hidden" id="fix-{{ loop.index0 }}"></div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Sticky Fix All bar -->
+{% if r.findings %}
+<div class="fixbar">
+  <div class="inner">
+    <span class="count"><b id="unresolved">{{ r.unresolved }}</b> fixable issues</span>
+    <span class="spacer"></span>
+    {% if r.source == 'repo' %}
+    <button class="btn secondary" style="width:auto" onclick="fixAllPR('{{ scan_id }}', this)">
+      🛡️ Fix All → open pull request
+    </button>
+    {% endif %}
+    <button class="btn" style="width:auto" onclick="fixAll('{{ scan_id }}', this)">Fix All ↦</button>
+  </div>
+</div>
+<div id="modalOut" class="modal-out hidden"></div>
+{% endif %}
+
+<script>
+async function fixOne(scanId, index, btn) {
+  const out = document.getElementById('fix-' + index);
+  btn.textContent = 'Fixing…'; btn.disabled = true;
+  try {
+    const res = await fetch('/fix/' + scanId + '/' + index, {method: 'POST'});
+    const data = await res.json();
+    out.textContent = data.fix || data.error;
+    out.classList.remove('hidden');
+    btn.textContent = 'Fixed ✓';
+  } catch (e) {
+    out.textContent = 'Could not generate a fix: ' + e; out.classList.remove('hidden');
+    btn.textContent = 'Retry';
+  }
+  btn.disabled = false;
+}
+
+async function fixAll(scanId, btn) {
+  const out = document.getElementById('modalOut');
+  const orig = btn.textContent; btn.textContent = 'Generating…'; btn.disabled = true;
+  try {
+    const res = await fetch('/fix-all/' + scanId, {method: 'POST'});
+    const data = await res.json();
+    out.textContent = data.fix_all || data.error;
+    out.classList.remove('hidden');
+    out.scrollIntoView({behavior: 'smooth', block: 'center'});
+  } catch (e) { out.textContent = 'Error: ' + e; out.classList.remove('hidden'); }
+  btn.textContent = orig; btn.disabled = false;
+}
+
+async function fixAllPR(scanId, btn) {
+  const out = document.getElementById('modalOut');
+  const orig = btn.textContent; btn.textContent = 'Opening PR…'; btn.disabled = true;
+  try {
+    const res = await fetch('/fix-all-pr/' + scanId, {method: 'POST'});
+    const data = await res.json();
+    if (data.pr_url) {
+      out.innerHTML = '✅ Pull request opened:\n' +
+        '<a href="' + data.pr_url + '" target="_blank">' + data.pr_url + '</a>\n\n' +
+        'Applied automatically:\n- ' + (data.applied || []).join('\n- ') +
+        '\n\n' + data.manual_count + ' item(s) flagged for manual review in the PR.';
+    } else {
+      out.textContent = '⚠ ' + data.error;
+    }
+    out.classList.remove('hidden');
+    out.scrollIntoView({behavior: 'smooth', block: 'center'});
+  } catch (e) { out.textContent = 'Error: ' + e; out.classList.remove('hidden'); }
+  btn.textContent = orig; btn.disabled = false;
+}
+</script>

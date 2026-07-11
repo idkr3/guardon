@@ -1,0 +1,18 @@
+# Secrets — NEVER commit these
+.env
+.env.local
+
+# EXCEPTION: the demo target's .env is INTENTIONALLY committed — it's the whole
+# point of the demo (showing a leaked secrets file). It contains only fake keys.
+!demo_target/.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Cordon runtime data
+store.db
+store.json
+/_clones/

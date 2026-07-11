@@ -1,0 +1,75 @@
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">C</div>
+    <h1>Cordon</h1>
+    <span class="tag">security scanner for vibe-coded apps</span>
+  </div>
+
+  <div class="hero">
+    <h2>Malwarebytes for your codebase.</h2>
+    <p>Connect a GitHub repo (or paste a live URL). Cordon runs an automatic security
+       scan, gives you a big A–F score, explains every issue in plain English, and
+       fixes them — individually or all at once.</p>
+    <div class="badges">
+      <span class="badge {{ 'on' if ai_on else 'off' }}">
+        {{ 'Featherless AI: on' if ai_on else 'AI: fallback mode (scan still works)' }}
+      </span>
+      <span class="badge {{ 'on' if github_on else 'off' }}">
+        {{ 'GitHub PR: ready' if github_on else 'GitHub PR: add token to enable' }}
+      </span>
+      <span class="badge">Deterministic engine · works offline</span>
+    </div>
+  </div>
+
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+  <form class="panel" method="POST" action="/scan" id="scanForm">
+    <div class="mode-tabs">
+      <button type="button" class="active" data-mode="repo" onclick="setMode('repo')">📦 Connect a GitHub repo</button>
+      <button type="button" data-mode="url" onclick="setMode('url')">🌐 Scan a live URL</button>
+    </div>
+    <input type="hidden" name="mode" id="mode" value="repo">
+
+    <div id="repoFields">
+      <h3>Connect a repository</h3>
+      <p class="sub">Paste a <b>public</b> GitHub repo URL — no auth needed. For a private
+         repo or to open a Fix-All pull request, add a fine-scoped token below.</p>
+      <label for="repo_url">GitHub repository URL</label>
+      <input type="text" name="repo_url" id="repo_url"
+             placeholder="https://github.com/you/your-vibe-coded-app">
+      <label for="github_token">GitHub token <span style="opacity:.6">(optional — private repos / PRs)</span></label>
+      <input type="password" name="github_token" id="github_token" placeholder="ghp_… (repo scope only, never stored)">
+      <p class="hint">The token is used for this scan only and is never logged or committed.</p>
+    </div>
+
+    <div id="urlFields" class="hidden">
+      <h3>Scan a deployed site</h3>
+      <p class="sub">Cordon does a read-only GET scan: exposed secrets, missing security
+         headers, wide-open CORS, and reachable sensitive paths.</p>
+      <label for="target_url">Live URL</label>
+      <input type="url" name="target_url" id="target_url" placeholder="https://your-app.xyz">
+    </div>
+
+    <div class="consent">
+      <input type="checkbox" name="consent" id="consent" value="1">
+      <label for="consent">I own this repo/site or have explicit permission to scan it.
+        Cordon is read-only and never runs the target's code.</label>
+    </div>
+
+    <button class="btn" type="submit">Run security scan →</button>
+  </form>
+
+  <p class="hint" style="text-align:center">
+    New here? Point it at the bundled <b>demo_target</b> repo to see a dramatic grade F.
+  </p>
+</div>
+
+<script>
+  function setMode(mode) {
+    document.getElementById('mode').value = mode;
+    document.getElementById('repoFields').classList.toggle('hidden', mode !== 'repo');
+    document.getElementById('urlFields').classList.toggle('hidden', mode !== 'url');
+    document.querySelectorAll('.mode-tabs button').forEach(b =>
+      b.classList.toggle('active', b.dataset.mode === mode));
+  }
+</script>
