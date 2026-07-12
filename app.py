@@ -1,9 +1,9 @@
 """
-app.py — Cordon Flask app: routes + wiring.
+Guardon Flask app: routes and scanner wiring.
 
-Flow: index (connect repo / paste URL + consent) -> /scan runs the deterministic
-engine -> ai.explain() adds plain-English text -> report.html renders the
-Malwarebytes-style layout. /fix, /fix-all, /fix-all-pr, /watch power the tiers.
+Flow: index (scan URL or repository + consent) -> /scan runs the deterministic
+engine -> ai.explain() adds remediation context -> report.html renders the
+security review surface. /fix, /fix-all, /fix-all-pr, and /watch power actions.
 """
 
 import os
@@ -22,6 +22,9 @@ from store import add_watch, findings_hash
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-secret-change-me")
+# Re-read templates on change (we run with debug=False by design, so opt in
+# explicitly). Negligible cost; avoids serving stale HTML during development.
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 # In-memory cache of the most recent scans, keyed by a short id we hand to the
 # report page. Simple and fine for a single-process hackathon deploy.
@@ -36,6 +39,41 @@ def _severity_label(counts):
     return " · ".join(parts) if parts else "no issues"
 
 
+def _posture(result):
+    """Translate the internal score into clear product-facing posture copy."""
+    score = result.get("score", 0)
+    counts = result.get("counts", {})
+    if counts.get("critical", 0) or score < 35:
+        return {
+            "class": "insecure",
+            "label": "Security is insecure",
+            "summary": "Critical issues should be fixed before this application is shipped or promoted.",
+        }
+    if counts.get("high", 0) or score < 55:
+        return {
+            "class": "needs-work",
+            "label": "Major security changes recommended",
+            "summary": "High-impact findings are present and should be handled in the next review pass.",
+        }
+    if counts.get("medium", 0) or score < 75:
+        return {
+            "class": "changes",
+            "label": "Security changes can be made",
+            "summary": "The application is reviewable, but several improvements would reduce risk.",
+        }
+    if counts.get("low", 0) or counts.get("info", 0) or score < 90:
+        return {
+            "class": "minor",
+            "label": "Minor security improvements",
+            "summary": "No urgent blockers were found, but there are cleanup items worth addressing.",
+        }
+    return {
+        "class": "secure",
+        "label": "Security looks strong",
+        "summary": "No actionable findings were detected by the configured checks.",
+    }
+
+
 @app.route("/")
 def index():
     return render_template("index.html",
@@ -43,12 +81,8 @@ def index():
                            github_on=bool(os.environ.get("GITHUB_TOKEN")))
 
 
-@app.route("/scan", methods=["GET", "POST"])
+@app.route("/scan", methods=["POST"])
 def scan():
-    if request.method == "GET":
-        return render_template("scan.html",
-                               ai_on=ai.ai_available(),
-                               github_on=bool(os.environ.get("GITHUB_TOKEN")))
     mode = request.form.get("mode", "repo")
     consent = request.form.get("consent")
     if not consent:
@@ -73,11 +107,12 @@ def scan():
                                github_on=bool(os.environ.get("GITHUB_TOKEN")),
                                error=str(e)), 400
 
-    # Layer on AI (or fallback) explanations.
+    # Layer on remediation explanations from the configured explanation service.
     result["ai_summary"] = ai.explain(result["findings"])
     result["ai_on"] = ai.ai_available()
     result["severity_label"] = _severity_label(result["counts"])
     result["unresolved"] = sum(1 for f in result["findings"] if f["fixable"])
+    result["posture"] = _posture(result)
 
     scan_id = uuid.uuid4().hex[:12]
     _SCANS[scan_id] = result
@@ -90,18 +125,12 @@ def report(scan_id):
     result = _SCANS.get(scan_id)
     if not result:
         return redirect(url_for("index"))
-    return render_template(
-        "report.html",
-        r=result,
-        scan_id=scan_id,
-        ai_on=ai.ai_available(),
-        github_on=bool(os.environ.get("GITHUB_TOKEN")),
-    )
+    return render_template("report.html", r=result, scan_id=scan_id)
 
 
 @app.route("/fix/<scan_id>/<int:index>", methods=["POST"])
 def fix(scan_id, index):
-    """Per-finding Fix — returns the targeted remediation (AI or fallback)."""
+    """Per-finding Fix: return the targeted remediation text."""
     result = _SCANS.get(scan_id)
     if not result or index >= len(result["findings"]):
         return jsonify({"error": "Unknown finding."}), 404
@@ -175,10 +204,5 @@ if __name__ == "__main__":
             start_scheduler()
         except Exception as e:
             print(f"[app] scheduler not started: {e}")
-    # debug=False by design — Cordon preaches this. Set host for local access.
-    # PORT env var avoids conflicts with macOS AirTunes (which owns :5000)
-    # and other services — pick a free port when running locally.
-    host = os.environ.get("HOST", "127.0.0.1")
-    port = int(os.environ.get("PORT", "5000"))
-    print(f"[app] serving on http://{host}:{port}")
-    app.run(host=host, port=port, debug=False)
+    # debug=False by design. Set host for local access.
+    app.run(host="127.0.0.1", port=5000, debug=False)

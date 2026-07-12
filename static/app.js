@@ -1,133 +1,176 @@
-/* ===========================================================================
-   CORDON — shared front-end
-   - Live ticker clock (top-right)
-   - Scan-overlay triggers on form submit (faux hacking readout before POST)
-   - Mode-tab safety net (delegation if inline handlers not yet attached)
-   - Tiny accessibility: keyboard escape pattern for the overlay
-   =========================================================================== */
-
 (function () {
-  'use strict';
-
-  // --- Live clock (HH:MM:SS UTC) ---
-  function pad(n) { return n < 10 ? '0' + n : String(n); }
-  function tickClock() {
-    const el = document.getElementById('clock');
-    if (!el) return;
-    const d = new Date();
-    el.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + 'Z';
-  }
-  tickClock();
-  setInterval(tickClock, 1000);
-
-  // --- Scan overlay ---
-  // We intercept the scan form submit, run an animated faux-scan log, then
-  // let the native submit proceed. The real scan happens server-side; this
-  // is a UX ritual that sells "we are doing real work."
-  const form = document.getElementById('scanForm');
-  const overlay = document.getElementById('scanOverlay');
-  const logEl = document.getElementById('scanLog');
-  const submitBtn = document.getElementById('scanBtn');
-
-  function fakeAddr() {
-    // 16-char hex blob that looks syntactically real
-    const s = '0123456789abcdef';
-    let out = '0x';
-    for (let i = 0; i < 4; i++) {
-      out += s[Math.floor(Math.random() * 16)];
-      out += s[Math.floor(Math.random() * 16)];
-    }
-    return out.toUpperCase();
+  function $(selector, root) {
+    return (root || document).querySelector(selector);
   }
 
-  function fakeRepoName(target) {
+  function $all(selector, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(selector));
+  }
+
+  function setMode(mode) {
+    var modeInput = $("#mode");
+    var repoFields = $("#repoFields");
+    var urlFields = $("#urlFields");
+    if (!modeInput || !repoFields || !urlFields) return;
+
+    modeInput.value = mode;
+    repoFields.classList.toggle("hidden", mode !== "repo");
+    urlFields.classList.toggle("hidden", mode !== "url");
+
+    $all("[data-mode-switch]").forEach(function (button) {
+      var isActive = button.getAttribute("data-mode-switch") === mode;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-selected", isActive ? "true" : "false");
+    });
+  }
+
+  function initModeSwitching() {
+    $all("[data-mode-switch]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        setMode(button.getAttribute("data-mode-switch"));
+      });
+    });
+  }
+
+  function initScanForm() {
+    var form = $("#scanForm");
+    if (!form) return;
+
+    form.addEventListener("submit", function (event) {
+      var button = event.submitter || form.querySelector("button[type='submit']");
+      if (!button) return;
+      button.classList.add("is-loading");
+      button.disabled = true;
+      var label = button.querySelector("span");
+      if (label) label.textContent = button.getAttribute("data-loading-text") || "Scanning";
+    });
+  }
+
+  function getScanId() {
+    var source = $("#reportPage") || $(".fixbar");
+    return source ? source.getAttribute("data-scan-id") : "";
+  }
+
+  async function fixOne(scanId, index, button) {
+    var output = $("#fix-" + index);
+    if (!output) return;
+
+    var original = button.textContent;
+    button.textContent = "Generating";
+    button.disabled = true;
+
     try {
-      const u = new URL(target);
-      return (u.hostname === 'github.com' ? u.pathname.replace(/^\//, '') : u.hostname + u.pathname).slice(0, 48);
-    } catch (_) { return 'target.repos[0]'; }
-  }
-
-  function pushLine(cls, text) {
-    if (!logEl) return;
-    const span = document.createElement('span');
-    span.className = 'ln ' + cls;
-    span.textContent = text;
-    logEl.appendChild(span);
-    logEl.scrollTop = logEl.scrollHeight;
-  }
-
-  function runOverlay(target) {
-    if (!overlay || !logEl) return Promise.resolve();
-    overlay.classList.add('is-on');
-    overlay.setAttribute('aria-hidden', 'false');
-    logEl.innerHTML = '';
-    const repo = fakeRepoName(target || '');
-    const stages = [
-      ['run',  '> resolve_target          ' + repo],
-      ['ok',   '> handshake               ok (' + fakeAddr() + ')'],
-      ['run',  '> git_clone               shallow=true · timeout=8s'],
-      ['ok',   '> clone_complete          HEAD → ' + fakeAddr()],
-      ['run',  '> enumerate_files         recursion=on · max=4096'],
-      ['ok',   '> file_index              412 entries loaded'],
-      ['run',  '> regex_signatures        14/14 loaded'],
-      ['run',  '> rls_audit               supabase/firebase patterns'],
-      ['ok',   '> rls_audit               completed'],
-      ['run',  '> deps_resolve            pypi + npm registry'],
-      ['run',  '> hallucination_check     247 packages'],
-      ['ok',   '> slopsquat_detected      0'],
-      ['run',  '> score_compose           weights: crit=40 · high=20 · med=8'],
-      ['ok',   '> scan_complete           dispatching report'],
-    ];
-    let i = 0;
-    return new Promise(resolve => {
-      const interval = setInterval(() => {
-        if (i >= stages.length) {
-          clearInterval(interval);
-          setTimeout(() => {
-            overlay.classList.remove('is-on');
-            overlay.setAttribute('aria-hidden', 'true');
-            resolve();
-          }, 350);
-          return;
-        }
-        pushLine(stages[i][0], stages[i][1]);
-        i++;
-      }, 110);
-    });
-  }
-
-  if (form) {
-    form.addEventListener('submit', async function (ev) {
-      ev.preventDefault();
-      const origBtnText = submitBtn ? submitBtn.textContent : '';
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '// SCANNING'; submitBtn.classList.add('is-scanning'); }
-      let target = '';
-      const modeEl = document.getElementById('mode');
-      const mode = modeEl ? modeEl.value : 'repo';
-      const repo = document.getElementById('repo_url');
-      const url  = document.getElementById('target_url');
-      if (mode === 'repo' && repo) target = repo.value;
-      if (mode === 'url'  && url)  target = url.value;
-      try {
-        await runOverlay(target);
-        // native submit -> server -> redirect
-        form.submit();
-      } catch (e) {
-        console.error('[cordon] scan submit failed:', e);
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = origBtnText;
-          submitBtn.classList.remove('is-scanning');
-        }
-        if (overlay) overlay.classList.remove('is-on');
-      }
-    });
-  }
-
-  // ESC closes overlay (if open)
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && overlay && overlay.classList.contains('is-on')) {
-      overlay.classList.remove('is-on');
+      var response = await fetch("/fix/" + scanId + "/" + index, { method: "POST" });
+      var data = await response.json();
+      output.textContent = data.fix || data.error || "No fix was returned.";
+      output.classList.remove("hidden");
+      button.textContent = data.error ? "Retry fix" : "Fix ready";
+    } catch (error) {
+      output.textContent = "Could not generate a fix: " + error;
+      output.classList.remove("hidden");
+      button.textContent = "Retry fix";
+    } finally {
+      button.disabled = false;
+      if (button.textContent === "Generating") button.textContent = original;
     }
+  }
+
+  async function fixAll(scanId, button) {
+    var output = $("#modalOut");
+    if (!output) return;
+
+    var original = button.innerHTML;
+    button.textContent = "Generating";
+    button.disabled = true;
+
+    try {
+      var response = await fetch("/fix-all/" + scanId, { method: "POST" });
+      var data = await response.json();
+      output.textContent = data.fix_all || data.error || "No remediation was returned.";
+      output.classList.remove("hidden");
+      output.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (error) {
+      output.textContent = "Error: " + error;
+      output.classList.remove("hidden");
+    } finally {
+      button.innerHTML = original;
+      button.disabled = false;
+    }
+  }
+
+  async function fixAllPR(scanId, button) {
+    var output = $("#modalOut");
+    if (!output) return;
+
+    var original = button.textContent;
+    button.textContent = "Opening PR";
+    button.disabled = true;
+
+    try {
+      var response = await fetch("/fix-all-pr/" + scanId, { method: "POST" });
+      var data = await response.json();
+      output.replaceChildren();
+
+      if (data.pr_url) {
+        var title = document.createElement("p");
+        title.textContent = "Pull request opened:";
+        var link = document.createElement("a");
+        link.href = data.pr_url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = data.pr_url;
+        var applied = document.createElement("pre");
+        applied.textContent = "Applied automatically:\n- " + (data.applied || []).join("\n- ") +
+          "\n\n" + (data.manual_count || 0) + " item(s) flagged for manual review in the PR.";
+        output.append(title, link, applied);
+      } else {
+        output.textContent = data.error || "Could not open a pull request.";
+      }
+
+      output.classList.remove("hidden");
+      output.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (error) {
+      output.textContent = "Error: " + error;
+      output.classList.remove("hidden");
+    } finally {
+      button.textContent = original;
+      button.disabled = false;
+    }
+  }
+
+  function initReportActions() {
+    var scanId = getScanId();
+    if (!scanId) return;
+
+    $all("[data-fix-one]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        fixOne(scanId, button.getAttribute("data-index"), button);
+      });
+    });
+
+    var fixAllButton = $("[data-fix-all]");
+    if (fixAllButton) {
+      fixAllButton.addEventListener("click", function () {
+        fixAll(scanId, fixAllButton);
+      });
+    }
+
+    var fixAllPRButton = $("[data-fix-all-pr]");
+    if (fixAllPRButton) {
+      fixAllPRButton.addEventListener("click", function () {
+        fixAllPR(scanId, fixAllPRButton);
+      });
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    initModeSwitching();
+    initScanForm();
+    initReportActions();
   });
+
+  window.setMode = setMode;
+  window.fixOne = fixOne;
+  window.fixAll = fixAll;
+  window.fixAllPR = fixAllPR;
 })();

@@ -1,226 +1,143 @@
 {% extends "base.html" %}
-
-{% block nav %}
-<header class="nav">
-  <div class="nav-wrap">
-    <a href="/" class="logo-mark" aria-label="Cordon home">
-      <span class="pulse" aria-hidden="true"></span> Cordon
-    </a>
-    <div class="nav-links">
-      <a href="#features">Features</a>
-      <a href="#pricing">Pricing</a>
-      <a href="#">Changelog</a>
-      <a href="#">Docs</a>
-    </div>
-    <div class="nav-right">
-      <a href="/scan" style="color:var(--text-2); font-size:14px; font-weight:500;">Sign in</a>
-      <a href="/scan" class="btn primary small" style="border-radius:99px; padding:9px 18px;">Start for free →</a>
-    </div>
-  </div>
-</header>
-{% endblock %}
+{% block title %}Guardon - story-mode website security scanner{% endblock %}
 
 {% block content %}
-<section class="marketing-hero">
-  <div class="hero-grid">
-    <div class="hero-text">
-      <div class="eyebrow">Built for vibe-coded apps</div>
-      <h2>The security scanner for the era of vibe coding.</h2>
-      <p class="subtitle">
-        Find exposed secrets, missing row level security, and hallucinated packages in your repo — for free, in seconds. One click to a Fix-All pull request.
-      </p>
-      <div class="hero-cta-row">
-        <a href="/scan" class="btn primary hero-cta">Start for free</a>
-        <a href="/scan" class="btn ghost hero-cta-secondary">Watch demo</a>
-      </div>
-      <div class="hero-meta-row">
-        <span class="hero-meta-dot"></span>
-        <span>Free for solo devs</span>
-        <span class="hero-meta-sep">·</span>
-        <span>30 seconds to first finding</span>
-        <span class="hero-meta-sep">·</span>
-        <span>No credit card</span>
-      </div>
+<section class="hero" id="scanner">
+  <div class="hero-copy">
+    <p class="eyebrow">Security review for web applications</p>
+    <h1>Watch Guardon trace the risk in your app.</h1>
+    <p class="lede">
+      Scan a website or repository, see what was detected, and generate a fix plan without executing target code.
+    </p>
+  </div>
+
+  <form method="POST" action="/scan" id="scanForm" class="scan-prompt" aria-label="Start a Guardon security scan">
+    <div class="prompt-tabs" role="tablist" aria-label="Scan type">
+      <button type="button" class="active" data-mode-switch="url" role="tab" aria-selected="true">Website URL</button>
+      <button type="button" data-mode-switch="repo" role="tab" aria-selected="false">GitHub repo</button>
+    </div>
+    <input type="hidden" name="mode" id="mode" value="url">
+
+    {% if error %}
+    <div class="alert" role="alert"><span>!</span><p>{{ error }}</p></div>
+    {% endif %}
+
+    <div id="urlFields" class="prompt-row">
+      <span class="prompt-prefix">scan</span>
+      <input type="text" name="target_url" id="target_url" placeholder="https://app.example.com">
+      <button class="primary-action inline" type="submit" data-loading-text="Scanning">
+        <span>Run scan</span>
+        <i aria-hidden="true"></i>
+      </button>
     </div>
 
-    <div class="hero-card-mock" aria-hidden="true">
-      <div class="hero-card-top">
-        <div class="hero-card-target">github.com/acme/todo</div>
-        <span class="hero-card-time">2.4s</span>
-      </div>
-      <div class="hero-card-finding">
-        <span class="finding-chip">Critical</span>
-        <div class="finding-label">Hallucinated dependency detected</div>
-        <div class="finding-detail">react-vibe-faker — not on npm registry.</div>
-      </div>
-      <div class="hero-card-finding">
-        <span class="finding-chip critical">High</span>
-        <div class="finding-label">Postgres RLS disabled</div>
-        <div class="finding-detail">todos — anon read+write.</div>
-      </div>
-      <div class="hero-card-finding">
-        <span class="finding-chip">Medium</span>
-        <div class="finding-label">Missing security headers</div>
-        <div class="finding-detail">CSP · HSTS · X-Frame-Options</div>
-      </div>
+    <div id="repoFields" class="repo-fields hidden">
+      <label for="repo_url">Repository URL or local demo path</label>
+      <input type="text" name="repo_url" id="repo_url" placeholder="https://github.com/team/application">
+      <label for="github_token">GitHub token <small>optional for private repositories and PR creation</small></label>
+      <input type="password" name="github_token" id="github_token" placeholder="ghp_...">
+      <button class="primary-action" type="submit" data-loading-text="Reviewing repository">
+        <span>Scan repository</span>
+        <i aria-hidden="true"></i>
+      </button>
     </div>
+
+    <label class="consent-row" for="consent">
+      <input type="checkbox" name="consent" id="consent" value="1">
+      <span>I own this target or have permission to scan it. Guardon is read-only and does not execute target code.</span>
+    </label>
+  </form>
+
+  <div class="story-stage" id="story" aria-label="Animated security detection story">
+    <div class="code-window">
+      <div class="window-bar">
+        <span></span><span></span><span></span>
+        <strong>guardon.trace</strong>
+      </div>
+      <pre aria-hidden="true"><code><span class="code-line l1">GET / HTTP/1.1</span>
+<span class="code-line l2">content-security-policy: missing</span>
+<span class="code-line l3">strict-transport-security: missing</span>
+<span class="code-line l4">access-control-allow-origin: *</span>
+<span class="code-line l5 danger">secret pattern matched: sk-...FAKE</span>
+<span class="code-line l6">supabase client detected</span>
+<span class="code-line l7 danger">security flaw detected</span></code></pre>
+    </div>
+
+    <div class="story-rail">
+      <div class="rail-line"></div>
+      <article class="rail-event e1">
+        <span>01</span>
+        <h3>Scanning response headers...</h3>
+        <p>Guardon checks browser protections before reading source-level findings.</p>
+      </article>
+      <article class="rail-event e2">
+        <span>02</span>
+        <h3>Checking exposed paths...</h3>
+        <p>Common sensitive endpoints are probed safely with baseline false-positive protection.</p>
+      </article>
+      <article class="rail-event e3 danger">
+        <span>03</span>
+        <h3>Security flaw detected</h3>
+        <p>Critical findings become review comments with exact location and impact.</p>
+      </article>
+      <article class="rail-event e4">
+        <span>04</span>
+        <h3>Fix plan prepared</h3>
+        <p>Generate a focused remediation plan or open one reviewable pull request.</p>
+      </article>
+    </div>
+  </div>
+
+  <p class="demo-hint">For the bundled demo, switch to GitHub repo and scan <code>demo_target</code>.</p>
+</section>
+
+<section class="terminal-grid" id="coverage">
+  <div class="section-head">
+    <p class="stamp">Detection coverage</p>
+    <h2>Signals that matter in a security review.</h2>
+  </div>
+
+  <div class="terminal-cards">
+    <article>
+      <span>headers</span>
+      <h3>Missing browser protections</h3>
+      <p>Content Security Policy, HSTS, frame protection, content sniffing, and referrer policy checks.</p>
+    </article>
+    <article>
+      <span>exposure</span>
+      <h3>Sensitive public paths</h3>
+      <p>Read-only probes for exposed environment files, git config, debug pages, admin surfaces, and config files.</p>
+    </article>
+    <article>
+      <span>source</span>
+      <h3>Repository-level risk</h3>
+      <p>Hardcoded credentials, unsafe code patterns, debug mode, dependency anomalies, and security config reminders.</p>
+    </article>
+    <article class="violet-card">
+      <span>review</span>
+      <h3>One fix path</h3>
+      <p>Generate a fix plan or open a single pull request containing safe machine-applicable changes.</p>
+    </article>
   </div>
 </section>
 
-<div class="marquee">
-  <div class="marquee-track">
-    <div class="marquee-mark">Snyk</div>
-    <div class="marquee-mark">GitHub</div>
-    <div class="marquee-mark">Vercel</div>
-    <div class="marquee-mark">Notion</div>
-    <div class="marquee-mark">Anthropic</div>
-    <div class="marquee-mark">Linear</div>
-    <div class="marquee-mark">Cloudflare</div>
-    <div class="marquee-mark">Supabase</div>
-    <!-- Duplicated for seamless loop -->
-    <div class="marquee-mark">Snyk</div>
-    <div class="marquee-mark">GitHub</div>
-    <div class="marquee-mark">Vercel</div>
-    <div class="marquee-mark">Notion</div>
-    <div class="marquee-mark">Anthropic</div>
-    <div class="marquee-mark">Linear</div>
-    <div class="marquee-mark">Cloudflare</div>
-    <div class="marquee-mark">Supabase</div>
-  </div>
-</div>
-
-<div class="product-tiles" id="features">
-  <div class="product-tile">
-    <div class="tile-content">
-      <span class="tile-label">Repo scan</span>
-      <span class="tile-caption">Reads every file. Never installs dependencies.</span>
+<section class="review-narrative">
+  <p class="stamp">Review output</p>
+  <div class="review-strip">
+    <div>
+      <span class="status-pill">Security is insecure</span>
+      <h2>Findings read like code-review comments, not raw scanner noise.</h2>
     </div>
-    <span class="tile-mono">github.com/…</span>
-  </div>
-  <div class="product-tile">
-    <div class="tile-content">
-      <span class="tile-label">Live URL scan</span>
-      <span class="tile-caption">Read-only GET. Headers, CORS, sensitive paths.</span>
-    </div>
-    <span class="tile-mono">https://</span>
-  </div>
-  <div class="product-tile">
-    <div class="tile-content">
-      <span class="tile-label">Continuous monitor</span>
-      <span class="tile-caption">Re-scan on push. Discord webhook on new findings.</span>
-    </div>
-    <span class="tile-mono">every commit</span>
-  </div>
-  <div class="product-tile">
-    <div class="tile-content">
-      <span class="tile-label">AI explanation</span>
-      <span class="tile-caption">Plain-English summary per finding. Falls back cleanly.</span>
-    </div>
-    <span class="tile-mono">explain()</span>
-  </div>
-  <div class="product-tile">
-    <div class="tile-content">
-      <span class="tile-label">Custom rules</span>
-      <span class="tile-caption">Add your own patterns. Per-team denylists.</span>
-    </div>
-    <span class="tile-mono">.cordon.yml</span>
-  </div>
-  <div class="product-tile">
-    <div class="tile-content">
-      <span class="tile-label">Asset inventory</span>
-      <span class="tile-caption">Every endpoint, secret and dep — searchable.</span>
-    </div>
-    <span class="tile-mono">/inventory</span>
-  </div>
-</div>
-
-<div class="split-section">
-  <div class="split-left">
-    <h3>Built for solo devs and security teams alike.</h3>
-    <p>Dead simple UI. No tutorials needed. Paste a URL, get an A&ndash;F grade and a one-click Fix-All PR.</p>
-    <a href="/scan" class="btn ghost split-cta">Try it on your repo &rarr;</a>
-  </div>
-  <div class="split-right">
-    <div class="cli-mock">
-      <div class="cli-line"><span class="cli-prompt">$</span><span class="cli-cmd">cordon scan ./app</span></div>
-      <div class="cli-line cli-dim">&rarr; reading 14,392 files&hellip;</div>
-      <div class="cli-line cli-dim">&rarr; running 36 deterministic checks&hellip;</div>
-      <div class="cli-line"><span class="cli-result">&#x2713;</span>0 critical <span class="cli-result">!</span>7 high <span class="cli-result">?</span>12 medium</div>
-      <div class="cli-line cli-dim">&rarr; grade: <span class="cli-grade">C</span> &middot; time: 2.4s</div>
-      <div class="cli-line cli-spacer"></div>
-      <div class="cli-line"><span class="cli-prompt">$</span><span class="cli-cmd">cordon fix-all --pr</span></div>
-      <div class="cli-line cli-dim">&rarr; opening PR&hellip;</div>
-      <div class="cli-line"><span class="cli-result">&#x2713;</span>PR: <span class="cli-link">github.com/acme/todo/pull/42</span></div>
-    </div>
-  </div>
-</div>
-
-<section class="pricing-section" id="pricing">
-  <h3>We've got a plan for everybody.</h3>
-  <div class="tier-table">
-    <div class="tier">
-      <span class="price-name">Free</span>
-      <div class="price-amount">$0</div>
-      <div class="price-blurb">Essential scans for solo developers.</div>
-      <a href="/scan" class="btn ghost block">Get started</a>
-    </div>
-    <div class="tier">
-      <span class="price-name">Basic</span>
-      <div class="price-amount">$8<span class="price-period">/mo</span></div>
-      <div class="price-blurb">For serious builders shipping weekly.</div>
-      <a href="/scan" class="btn ghost block">Get started</a>
-    </div>
-    <div class="tier featured">
-      <span class="tier-featured-label">Pro</span>
-      <div class="price-amount">$20<span class="price-period">/mo</span></div>
-      <div class="price-blurb">Full security suite, AI explanations, Fix-All PRs.</div>
-      <a href="/scan" class="tier-featured-cta">Get started &rarr;</a>
-    </div>
-    <div class="tier">
-      <span class="price-name">Max</span>
-      <div class="price-amount">$50<span class="price-period">/mo</span></div>
-      <div class="price-blurb">Enterprise controls and audit-ready exports.</div>
-      <a href="/scan" class="btn ghost block">Contact sales</a>
+    <div class="comment-stack" aria-hidden="true">
+      <article>
+        <span>critical</span>
+        <p>Secrets file is committed at <code>.env:1</code>. Rotate exposed values and remove the file from source control.</p>
+      </article>
+      <article>
+        <span>high</span>
+        <p>Supabase is present without Row Level Security evidence in migrations.</p>
+      </article>
     </div>
   </div>
 </section>
-
-<div class="kpi-strip">
-  <div class="kpi-num">30,000<span class="kpi-suffix">+</span></div>
-  <h2>security scans this month</h2>
-  <p>From 100+ countries. Trusted by solo devs and security teams alike.</p>
-</div>
-{% endblock %}
-
-{% block footer %}
-<div class="footer-grid">
-  <div class="footer-col">
-    <h5>Product</h5>
-    <a href="#features">Features</a>
-    <a href="#pricing">Pricing</a>
-    <a href="#">Changelog</a>
-  </div>
-  <div class="footer-col">
-    <h5>Resources</h5>
-    <a href="#">Method</a>
-    <a href="#">Documentation</a>
-    <a href="#">Security</a>
-    <a href="#">API</a>
-  </div>
-  <div class="footer-col">
-    <h5>Company</h5>
-    <a href="#">About</a>
-    <a href="#">Careers</a>
-    <a href="#">Blog</a>
-  </div>
-  <div class="footer-col">
-    <h5>Legal</h5>
-    <a href="#">Privacy</a>
-    <a href="#">Terms</a>
-  </div>
-</div>
-<div class="footer-bottom">
-  <span>Cordon · Draw the cordon before it ships.</span>
-  <span>vsHacks 2026 · Engine: deterministic · AI: {% if ai_on %}featherless{% else %}fallback{% endif %} · PR: {% if github_on %}armed{% else %}cold{% endif %}</span>
-</div>
 {% endblock %}
