@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block nav %}
+<nav class="nav">
+  <div class="nav-wrap" style="max-width: 540px; padding: 0 24px;">
+    <a href="/" class="logo-mark" aria-label="Cordon home">
+      <span class="pulse" aria-hidden="true"></span> Cordon
+    </a>
+  </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:540px; margin:0 auto; padding:8px 0 80px;">
+
+  <div style="margin-bottom:24px;">
+    <a href="/" style="color:var(--text-2); font-size:14px; font-weight:500;">← Back</a>
+  </div>
+
+  <div style="text-align:center; margin-bottom: 40px;">
+    <h2 style="font-size:30px; margin:0 0 10px; font-weight:600; letter-spacing:-0.02em;">Run a security scan</h2>
+    <p style="color:var(--text-2); font-size:15px; margin:0;">Paste a vector to scan for exposed secrets, missing row level security, and hallucinated dependencies.</p>
+  </div>
+
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+  <form class="panel" method="POST" action="/scan" id="scanForm" autocomplete="off">
+    <div class="panel-title">
+      <span>Target</span>
+      <span class="pill {{ 'success' if github_on else 'low' }}">
+        {{ 'GitHub PR: Armed' if github_on else 'GitHub PR: Cold' }}
+      </span>
+    </div>
+
+    <div class="mode-tabs" role="tablist" aria-label="Scan mode">
+      <button type="button" class="active" data-mode="repo" role="tab" aria-selected="true">
+        GitHub Repository
+      </button>
+      <button type="button" data-mode="url" role="tab" aria-selected="false">
+        Live URL
+      </button>
+    </div>
+    <input type="hidden" name="mode" id="mode" value="repo">
+
+    <div id="repoFields">
+      <label class="field" for="repo_url">GitHub repository URL</label>
+      <input type="text" name="repo_url" id="repo_url"
+             placeholder="https://github.com/you/your-vibe-coded-app"
+             spellcheck="false" autocapitalize="off" autocorrect="off">
+
+      <label class="field" for="github_token">GitHub token <span class="hint" style="display:inline">(optional)</span></label>
+      <input type="password" name="github_token" id="github_token"
+             placeholder="For private repos and Fix-All pull requests"
+             spellcheck="false" autocomplete="off">
+      <div class="hint">Scope: <b>repo</b> only. Never logged, never stored.</div>
+    </div>
+
+    <div id="urlFields" class="hidden">
+      <label class="field" for="target_url">Live URL</label>
+      <input type="url" name="target_url" id="target_url"
+             placeholder="https://your-app.example.com"
+             spellcheck="false" autocapitalize="off" autocorrect="off">
+      <div class="hint">Read-only GET scan: exposed secrets, security headers, CORS, sensitive paths.</div>
+    </div>
+
+    <div class="consent">
+      <input type="checkbox" name="consent" id="consent" value="1" required>
+      <label for="consent">
+        I own this target or hold explicit authorization to scan it.
+        Cordon is <b>read-only</b> and never executes the target's code.
+      </label>
+    </div>
+
+    <button class="btn primary block scan" type="submit" id="scanBtn">
+      Run scan
+    </button>
+  </form>
+
+  <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:24px;">
+    <span class="chip">{{ 'AI enabled' if ai_on else 'AI fallback' }}</span>
+    <span class="chip">Deterministic engine</span>
+    <span class="chip">Offline ready</span>
+  </div>
+
+</div>
+
+<script>
+  const modeInput = document.getElementById('mode');
+  const repoFields = document.getElementById('repoFields');
+  const urlFields = document.getElementById('urlFields');
+  document.querySelectorAll('.mode-tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode;
+      modeInput.value = mode;
+      repoFields.classList.toggle('hidden', mode !== 'repo');
+      urlFields.classList.toggle('hidden', mode !== 'url');
+      document.querySelectorAll('.mode-tabs button').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+      });
+    });
+  });
+</script>
+{% endblock %}
+
+{% block footer %}{% endblock %}

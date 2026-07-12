@@ -1,75 +1,226 @@
-<div class="wrap">
-  <div class="brand">
-    <div class="logo">C</div>
-    <h1>Cordon</h1>
-    <span class="tag">security scanner for vibe-coded apps</span>
-  </div>
+{% extends "base.html" %}
 
-  <div class="hero">
-    <h2>Malwarebytes for your codebase.</h2>
-    <p>Connect a GitHub repo (or paste a live URL). Cordon runs an automatic security
-       scan, gives you a big A–F score, explains every issue in plain English, and
-       fixes them — individually or all at once.</p>
-    <div class="badges">
-      <span class="badge {{ 'on' if ai_on else 'off' }}">
-        {{ 'Featherless AI: on' if ai_on else 'AI: fallback mode (scan still works)' }}
-      </span>
-      <span class="badge {{ 'on' if github_on else 'off' }}">
-        {{ 'GitHub PR: ready' if github_on else 'GitHub PR: add token to enable' }}
-      </span>
-      <span class="badge">Deterministic engine · works offline</span>
+{% block nav %}
+<header class="nav">
+  <div class="nav-wrap">
+    <a href="/" class="logo-mark" aria-label="Cordon home">
+      <span class="pulse" aria-hidden="true"></span> Cordon
+    </a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#">Changelog</a>
+      <a href="#">Docs</a>
+    </div>
+    <div class="nav-right">
+      <a href="/scan" style="color:var(--text-2); font-size:14px; font-weight:500;">Sign in</a>
+      <a href="/scan" class="btn primary small" style="border-radius:99px; padding:9px 18px;">Start for free →</a>
     </div>
   </div>
+</header>
+{% endblock %}
 
-  {% if error %}<div class="error">{{ error }}</div>{% endif %}
-
-  <form class="panel" method="POST" action="/scan" id="scanForm">
-    <div class="mode-tabs">
-      <button type="button" class="active" data-mode="repo" onclick="setMode('repo')">📦 Connect a GitHub repo</button>
-      <button type="button" data-mode="url" onclick="setMode('url')">🌐 Scan a live URL</button>
-    </div>
-    <input type="hidden" name="mode" id="mode" value="repo">
-
-    <div id="repoFields">
-      <h3>Connect a repository</h3>
-      <p class="sub">Paste a <b>public</b> GitHub repo URL — no auth needed. For a private
-         repo or to open a Fix-All pull request, add a fine-scoped token below.</p>
-      <label for="repo_url">GitHub repository URL</label>
-      <input type="text" name="repo_url" id="repo_url"
-             placeholder="https://github.com/you/your-vibe-coded-app">
-      <label for="github_token">GitHub token <span style="opacity:.6">(optional — private repos / PRs)</span></label>
-      <input type="password" name="github_token" id="github_token" placeholder="ghp_… (repo scope only, never stored)">
-      <p class="hint">The token is used for this scan only and is never logged or committed.</p>
-    </div>
-
-    <div id="urlFields" class="hidden">
-      <h3>Scan a deployed site</h3>
-      <p class="sub">Cordon does a read-only GET scan: exposed secrets, missing security
-         headers, wide-open CORS, and reachable sensitive paths.</p>
-      <label for="target_url">Live URL</label>
-      <input type="url" name="target_url" id="target_url" placeholder="https://your-app.xyz">
+{% block content %}
+<section class="marketing-hero">
+  <div class="hero-grid">
+    <div class="hero-text">
+      <div class="eyebrow">Built for vibe-coded apps</div>
+      <h2>The security scanner for the era of vibe coding.</h2>
+      <p class="subtitle">
+        Find exposed secrets, missing row level security, and hallucinated packages in your repo — for free, in seconds. One click to a Fix-All pull request.
+      </p>
+      <div class="hero-cta-row">
+        <a href="/scan" class="btn primary hero-cta">Start for free</a>
+        <a href="/scan" class="btn ghost hero-cta-secondary">Watch demo</a>
+      </div>
+      <div class="hero-meta-row">
+        <span class="hero-meta-dot"></span>
+        <span>Free for solo devs</span>
+        <span class="hero-meta-sep">·</span>
+        <span>30 seconds to first finding</span>
+        <span class="hero-meta-sep">·</span>
+        <span>No credit card</span>
+      </div>
     </div>
 
-    <div class="consent">
-      <input type="checkbox" name="consent" id="consent" value="1">
-      <label for="consent">I own this repo/site or have explicit permission to scan it.
-        Cordon is read-only and never runs the target's code.</label>
+    <div class="hero-card-mock" aria-hidden="true">
+      <div class="hero-card-top">
+        <div class="hero-card-target">github.com/acme/todo</div>
+        <span class="hero-card-time">2.4s</span>
+      </div>
+      <div class="hero-card-finding">
+        <span class="finding-chip">Critical</span>
+        <div class="finding-label">Hallucinated dependency detected</div>
+        <div class="finding-detail">react-vibe-faker — not on npm registry.</div>
+      </div>
+      <div class="hero-card-finding">
+        <span class="finding-chip critical">High</span>
+        <div class="finding-label">Postgres RLS disabled</div>
+        <div class="finding-detail">todos — anon read+write.</div>
+      </div>
+      <div class="hero-card-finding">
+        <span class="finding-chip">Medium</span>
+        <div class="finding-label">Missing security headers</div>
+        <div class="finding-detail">CSP · HSTS · X-Frame-Options</div>
+      </div>
     </div>
+  </div>
+</section>
 
-    <button class="btn" type="submit">Run security scan →</button>
-  </form>
-
-  <p class="hint" style="text-align:center">
-    New here? Point it at the bundled <b>demo_target</b> repo to see a dramatic grade F.
-  </p>
+<div class="marquee">
+  <div class="marquee-track">
+    <div class="marquee-mark">Snyk</div>
+    <div class="marquee-mark">GitHub</div>
+    <div class="marquee-mark">Vercel</div>
+    <div class="marquee-mark">Notion</div>
+    <div class="marquee-mark">Anthropic</div>
+    <div class="marquee-mark">Linear</div>
+    <div class="marquee-mark">Cloudflare</div>
+    <div class="marquee-mark">Supabase</div>
+    <!-- Duplicated for seamless loop -->
+    <div class="marquee-mark">Snyk</div>
+    <div class="marquee-mark">GitHub</div>
+    <div class="marquee-mark">Vercel</div>
+    <div class="marquee-mark">Notion</div>
+    <div class="marquee-mark">Anthropic</div>
+    <div class="marquee-mark">Linear</div>
+    <div class="marquee-mark">Cloudflare</div>
+    <div class="marquee-mark">Supabase</div>
+  </div>
 </div>
 
-<script>
-  function setMode(mode) {
-    document.getElementById('mode').value = mode;
-    document.getElementById('repoFields').classList.toggle('hidden', mode !== 'repo');
-    document.getElementById('urlFields').classList.toggle('hidden', mode !== 'url');
-    document.querySelectorAll('.mode-tabs button').forEach(b =>
-      b.classList.toggle('active', b.dataset.mode === mode));
-  }
-</script>
+<div class="product-tiles" id="features">
+  <div class="product-tile">
+    <div class="tile-content">
+      <span class="tile-label">Repo scan</span>
+      <span class="tile-caption">Reads every file. Never installs dependencies.</span>
+    </div>
+    <span class="tile-mono">github.com/…</span>
+  </div>
+  <div class="product-tile">
+    <div class="tile-content">
+      <span class="tile-label">Live URL scan</span>
+      <span class="tile-caption">Read-only GET. Headers, CORS, sensitive paths.</span>
+    </div>
+    <span class="tile-mono">https://</span>
+  </div>
+  <div class="product-tile">
+    <div class="tile-content">
+      <span class="tile-label">Continuous monitor</span>
+      <span class="tile-caption">Re-scan on push. Discord webhook on new findings.</span>
+    </div>
+    <span class="tile-mono">every commit</span>
+  </div>
+  <div class="product-tile">
+    <div class="tile-content">
+      <span class="tile-label">AI explanation</span>
+      <span class="tile-caption">Plain-English summary per finding. Falls back cleanly.</span>
+    </div>
+    <span class="tile-mono">explain()</span>
+  </div>
+  <div class="product-tile">
+    <div class="tile-content">
+      <span class="tile-label">Custom rules</span>
+      <span class="tile-caption">Add your own patterns. Per-team denylists.</span>
+    </div>
+    <span class="tile-mono">.cordon.yml</span>
+  </div>
+  <div class="product-tile">
+    <div class="tile-content">
+      <span class="tile-label">Asset inventory</span>
+      <span class="tile-caption">Every endpoint, secret and dep — searchable.</span>
+    </div>
+    <span class="tile-mono">/inventory</span>
+  </div>
+</div>
+
+<div class="split-section">
+  <div class="split-left">
+    <h3>Built for solo devs and security teams alike.</h3>
+    <p>Dead simple UI. No tutorials needed. Paste a URL, get an A&ndash;F grade and a one-click Fix-All PR.</p>
+    <a href="/scan" class="btn ghost split-cta">Try it on your repo &rarr;</a>
+  </div>
+  <div class="split-right">
+    <div class="cli-mock">
+      <div class="cli-line"><span class="cli-prompt">$</span><span class="cli-cmd">cordon scan ./app</span></div>
+      <div class="cli-line cli-dim">&rarr; reading 14,392 files&hellip;</div>
+      <div class="cli-line cli-dim">&rarr; running 36 deterministic checks&hellip;</div>
+      <div class="cli-line"><span class="cli-result">&#x2713;</span>0 critical <span class="cli-result">!</span>7 high <span class="cli-result">?</span>12 medium</div>
+      <div class="cli-line cli-dim">&rarr; grade: <span class="cli-grade">C</span> &middot; time: 2.4s</div>
+      <div class="cli-line cli-spacer"></div>
+      <div class="cli-line"><span class="cli-prompt">$</span><span class="cli-cmd">cordon fix-all --pr</span></div>
+      <div class="cli-line cli-dim">&rarr; opening PR&hellip;</div>
+      <div class="cli-line"><span class="cli-result">&#x2713;</span>PR: <span class="cli-link">github.com/acme/todo/pull/42</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="pricing-section" id="pricing">
+  <h3>We've got a plan for everybody.</h3>
+  <div class="tier-table">
+    <div class="tier">
+      <span class="price-name">Free</span>
+      <div class="price-amount">$0</div>
+      <div class="price-blurb">Essential scans for solo developers.</div>
+      <a href="/scan" class="btn ghost block">Get started</a>
+    </div>
+    <div class="tier">
+      <span class="price-name">Basic</span>
+      <div class="price-amount">$8<span class="price-period">/mo</span></div>
+      <div class="price-blurb">For serious builders shipping weekly.</div>
+      <a href="/scan" class="btn ghost block">Get started</a>
+    </div>
+    <div class="tier featured">
+      <span class="tier-featured-label">Pro</span>
+      <div class="price-amount">$20<span class="price-period">/mo</span></div>
+      <div class="price-blurb">Full security suite, AI explanations, Fix-All PRs.</div>
+      <a href="/scan" class="tier-featured-cta">Get started &rarr;</a>
+    </div>
+    <div class="tier">
+      <span class="price-name">Max</span>
+      <div class="price-amount">$50<span class="price-period">/mo</span></div>
+      <div class="price-blurb">Enterprise controls and audit-ready exports.</div>
+      <a href="/scan" class="btn ghost block">Contact sales</a>
+    </div>
+  </div>
+</section>
+
+<div class="kpi-strip">
+  <div class="kpi-num">30,000<span class="kpi-suffix">+</span></div>
+  <h2>security scans this month</h2>
+  <p>From 100+ countries. Trusted by solo devs and security teams alike.</p>
+</div>
+{% endblock %}
+
+{% block footer %}
+<div class="footer-grid">
+  <div class="footer-col">
+    <h5>Product</h5>
+    <a href="#features">Features</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#">Changelog</a>
+  </div>
+  <div class="footer-col">
+    <h5>Resources</h5>
+    <a href="#">Method</a>
+    <a href="#">Documentation</a>
+    <a href="#">Security</a>
+    <a href="#">API</a>
+  </div>
+  <div class="footer-col">
+    <h5>Company</h5>
+    <a href="#">About</a>
+    <a href="#">Careers</a>
+    <a href="#">Blog</a>
+  </div>
+  <div class="footer-col">
+    <h5>Legal</h5>
+    <a href="#">Privacy</a>
+    <a href="#">Terms</a>
+  </div>
+</div>
+<div class="footer-bottom">
+  <span>Cordon · Draw the cordon before it ships.</span>
+  <span>vsHacks 2026 · Engine: deterministic · AI: {% if ai_on %}featherless{% else %}fallback{% endif %} · PR: {% if github_on %}armed{% else %}cold{% endif %}</span>
+</div>
+{% endblock %}

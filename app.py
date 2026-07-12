@@ -43,8 +43,12 @@ def index():
                            github_on=bool(os.environ.get("GITHUB_TOKEN")))
 
 
-@app.route("/scan", methods=["POST"])
+@app.route("/scan", methods=["GET", "POST"])
 def scan():
+    if request.method == "GET":
+        return render_template("scan.html",
+                               ai_on=ai.ai_available(),
+                               github_on=bool(os.environ.get("GITHUB_TOKEN")))
     mode = request.form.get("mode", "repo")
     consent = request.form.get("consent")
     if not consent:
@@ -86,7 +90,13 @@ def report(scan_id):
     result = _SCANS.get(scan_id)
     if not result:
         return redirect(url_for("index"))
-    return render_template("report.html", r=result, scan_id=scan_id)
+    return render_template(
+        "report.html",
+        r=result,
+        scan_id=scan_id,
+        ai_on=ai.ai_available(),
+        github_on=bool(os.environ.get("GITHUB_TOKEN")),
+    )
 
 
 @app.route("/fix/<scan_id>/<int:index>", methods=["POST"])
@@ -166,4 +176,9 @@ if __name__ == "__main__":
         except Exception as e:
             print(f"[app] scheduler not started: {e}")
     # debug=False by design — Cordon preaches this. Set host for local access.
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    # PORT env var avoids conflicts with macOS AirTunes (which owns :5000)
+    # and other services — pick a free port when running locally.
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "5000"))
+    print(f"[app] serving on http://{host}:{port}")
+    app.run(host=host, port=port, debug=False)
